@@ -33,8 +33,8 @@ struct SettingsView: View {
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                if showsDone {
-                    ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if showsDone {
                         Button("完成") { dismiss() }
                     }
                 }

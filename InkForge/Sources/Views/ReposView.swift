@@ -16,7 +16,7 @@ struct ReposView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         topCard
                         quickActions
-                        if !workspace.recentRepoObjects.isEmpty && repoFilter.isEmpty {
+                        if !workspace.recentRepoObjects.isEmpty && workspace.repoFilter.isEmpty {
                             recentSection
                         }
                         allReposSection
