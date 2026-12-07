@@ -385,6 +385,7 @@ struct CodeEditorView: UIViewRepresentable {
                 let indent = String(line.prefix(while: { $0 == " " || $0 == "\t" }))
                 guard !indent.isEmpty else { return true }
                 textView.replace(range, withText: "\n" + indent)
+                textView.delegate?.textViewDidChange?(textView)
                 return false
             }
             return true
