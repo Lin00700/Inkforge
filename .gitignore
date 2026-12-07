@@ -1,0 +1,14 @@
+.DS_Store
+build/
+build-tests/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcuserstate
+__pycache__/
+*.pyc
+icon_crop_*.png
+icon_preview_*.png
+.swiftui-shim/
+.uikit-shim/
+.typecheck/
