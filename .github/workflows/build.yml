@@ -1,0 +1,119 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          swift --version
+
+      - name: Verify project files
+        run: |
+          test -f project.yml || { echo "::error::缺少 project.yml"; exit 1; }
+          test -f InkForge/Info.plist || { echo "::error::缺少 Info.plist"; exit 1; }
+          test -f InkForge/Assets.xcassets/AppIcon.appiconset/AppIcon.png || { echo "::error::缺少 AppIcon.png"; exit 1; }
+          find InkForge/Sources -name '*.swift' | wc -l
+          echo "OK: 源码与图标齐全"
+
+      - name: Swift syntax check
+        run: |
+          set -o pipefail
+          xcrun --sdk iphoneos swiftc -parse $(find InkForge/Sources -name '*.swift') 2>&1 | tee parse.log
+          ! grep -qE "error:" parse.log
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project InkForge.xcodeproj \
+            -scheme InkForge \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build 2>&1 | tee build.log
+
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E "error:" build.log | sort -u | head -120 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+
+      - name: Verify bundle
+        run: |
+          APP="build/Build/Products/Release-iphoneos/InkForge.app"
+          test -d "$APP" || { echo "::error::InkForge.app 未生成"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist"
+          lipo -info "$APP/InkForge"
+          ls -lh "$APP" | head -40
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload InkForge-unsigned.ipa
+          mkdir -p Payload
+          cp -R "build/Build/Products/Release-iphoneos/InkForge.app" Payload/
+          zip -qry InkForge-unsigned.ipa Payload
+          shasum -a 256 InkForge-unsigned.ipa | tee checksum.txt
+          ls -lh InkForge-unsigned.ipa
+
+      - name: Verify IPA structure
+        run: |
+          unzip -l InkForge-unsigned.ipa | head -30
+          unzip -p InkForge-unsigned.ipa "Payload/InkForge.app/Info.plist" > plist.bin
+          cp plist.bin plist.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" plist.plist
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" plist.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' plist.plist)" = "com.lin.inkforge" || { echo "::error::Bundle ID 不符"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InkForge-unsigned-ipa
+          path: |
+            InkForge-unsigned.ipa
+            checksum.txt
+          if-no-files-found: error
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 墨码 InkForge build ${{ github.run_number }}
+          body: |
+            未签名 IPA：墨码 InkForge 1.0.0（iOS 16+，arm64，纯 SwiftUI，简体中文，水墨风）。
+
+            功能：GitHub 仓库直连编辑（行号/着色/大纲/代码片段/多标签暂存 + 行级 Diff + 一次提交）、
+            AI 编程助手（多套 OpenAI 兼容配置、跨文件上下文、补丁预览、Actions 报错急救）、
+            云端编译盯盘（Run/Job/Step 状态、日志 error 提取、重跑与取消）、
+            Artifact / Release IPA 下载与本地验包（Bundle ID、版本、最低系统、arm64、SHA-256）、
+            三种打包流模板一键注入、本地草稿箱与新建仓库向导。
+
+            安装：下载后先看验包信息（com.lin.inkforge / 1.0.0），分享到全能签重签；装前删除旧的同 Bundle ID 版本。
+          files: |
+            InkForge-unsigned.ipa
+            checksum.txt
