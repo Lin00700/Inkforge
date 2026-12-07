@@ -445,7 +445,11 @@ struct BrowserView: View {
         } else {
             Task {
                 await workspace.openFile(path: path)
-                editorPath = path
+                if workspace.tabs.contains(where: { $0.path == path }) {
+                    editorPath = path
+                } else {
+                    app.showToast(workspace.errorText ?? "这个文件打不开", isError: true)
+                }
             }
         }
     }
@@ -544,20 +548,26 @@ struct BrowserView: View {
     private func createFile() {
         let path = PathTools.normalize(newFileName)
         guard !path.isEmpty else { return }
-        let repoRef = repo?.ref
-        let tabID = "remote:\(repo?.fullName ?? ""):\(path)"
-        if !workspace.tabs.contains(where: { $0.id == tabID }) {
-            let tab = EditorTab(id: tabID, path: path, original: "", text: newFileContent,
-                                sha: nil, repo: repoRef, isLocalDraft: isDraft)
-            workspace.tabs.append(tab)
-            workspace.activeTabID = tab.id
-        }
         if isDraft, let draft = draft {
             let target = draft.url.appendingPathComponent(path)
             try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? newFileContent.write(to: target, atomically: true, encoding: .utf8)
-            workspace.draftFiles.append(TemplateFile(path: path, content: newFileContent))
+            if !workspace.draftFiles.contains(where: { $0.path == path }) {
+                workspace.draftFiles.append(TemplateFile(path: path, content: newFileContent))
+            }
+            workspace.draftFiles = workspace.draftFiles.map {
+                $0.path == path ? TemplateFile(path: path, content: newFileContent) : $0
+            }
             workspace.openDraftFile(path: path)
+        } else {
+            let repoRef = repo?.ref
+            let tabID = "remote:\(repo?.fullName ?? ""):\(path)"
+            if !workspace.tabs.contains(where: { $0.id == tabID }) {
+                let tab = EditorTab(id: tabID, path: path, original: "", text: newFileContent,
+                                    sha: nil, repo: repoRef, isLocalDraft: false)
+                workspace.tabs.append(tab)
+                workspace.activeTabID = tab.id
+            }
         }
         newFileContent = ""
         newFileName = ""

@@ -152,7 +152,11 @@ final class GitHubClient {
         case 403:
             if let remaining = headers.value(forHTTPHeaderField: "X-RateLimit-Remaining"), remaining == "0" {
                 let reset = headers.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap { Double($0) }
-                let when = reset.map { "约 \(max(1, Int(($0 - Date().timeIntervalSince1970) / 60))) 分钟后" } ?? "稍后"
+                var when = "稍后"
+                if let reset = reset {
+                    let minutes = max(1, Int((reset - Date().timeIntervalSince1970) / 60))
+                    when = "约 " + String(minutes) + " 分钟后"
+                }
                 return .rateLimited("请求次数用完，\(when)恢复；可换 PAT 或等待。")
             }
             if detail.lowercased().contains("workflow") {

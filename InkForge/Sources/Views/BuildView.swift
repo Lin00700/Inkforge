@@ -484,6 +484,13 @@ struct BuildView: View {
         }
     }
 
+    private func issueLocation(file: String, line: Int?) -> String {
+        if let line = line {
+            return file + ":" + String(line)
+        }
+        return file
+    }
+
     private func stepColor(_ step: GHStep) -> Color {
         switch step.conclusion {
         case "success": return Ink.jade
@@ -522,7 +529,7 @@ struct BuildView: View {
                     ForEach(digest.issues.prefix(8)) { issue in
                         VStack(alignment: .leading, spacing: 2) {
                             if let file = issue.file {
-                                Text("\(file)\(issue.line.map { ":\($0)" } ?? "")")
+                                Text(issueLocation(file: file, line: issue.line))
                                     .font(Ink.mono(9))
                                     .foregroundColor(Ink.seal)
                             }
