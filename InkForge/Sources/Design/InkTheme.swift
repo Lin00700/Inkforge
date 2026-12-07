@@ -89,7 +89,13 @@ struct PaperBackground: View {
 struct InkCard<Content: View>: View {
     var padding: CGFloat = 16
     var cornerRadius: CGFloat = 18
-    @ViewBuilder var content: () -> Content
+    var content: () -> Content
+
+    init(padding: CGFloat = 16, cornerRadius: CGFloat = 18, @ViewBuilder content: @escaping () -> Content) {
+        self.padding = padding
+        self.cornerRadius = cornerRadius
+        self.content = content
+    }
 
     var body: some View {
         content()

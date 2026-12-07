@@ -7,6 +7,7 @@ struct ReposView: View {
 
     @State private var showWizard = false
     @State private var showSettings = false
+    @State private var showBuilds = false
 
     var body: some View {
         NavigationStack {
@@ -55,6 +56,10 @@ struct ReposView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView(app: app, build: app.build, showsDone: true)
+                    .environmentObject(app)
+            }
+            .sheet(isPresented: $showBuilds) {
+                BuildView(build: app.build, workspace: workspace)
                     .environmentObject(app)
             }
         }
@@ -138,8 +143,8 @@ struct ReposView: View {
             }
             .buttonStyle(InkPlainButtonStyle())
 
-            NavigationLink {
-                BuildView(build: app.build, workspace: workspace)
+            Button {
+                showBuilds = true
             } label: {
                 QuickActionTile(symbol: "shippingbox", title: "IPA 仓库",
                                 subtitle: "\(app.build.localIPAs.count) 个")

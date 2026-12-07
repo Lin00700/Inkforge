@@ -90,6 +90,14 @@ struct BuildView: View {
                         await workspace.open(repo: first)
                         build.start(repo: first.ref)
                     }
+                } else {
+                    Task {
+                        await workspace.loadRepositories()
+                        if let first = workspace.recentRepoObjects.first ?? workspace.repos.first {
+                            await workspace.open(repo: first)
+                            build.start(repo: first.ref)
+                        }
+                    }
                 }
             }
             .onDisappear {

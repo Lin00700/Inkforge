@@ -220,7 +220,7 @@ struct CodeEditorView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> LineTextView {
-        let textView = LineTextView()
+        let textView = LineTextView(frame: .zero, textContainer: nil)
         textView.delegate = context.coordinator
         textView.alwaysBounceVertical = true
         textView.keyboardDismissMode = .interactive
