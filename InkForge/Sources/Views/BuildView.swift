@@ -701,7 +701,7 @@ struct BuildView: View {
                 }
             } else {
                 Button("下载") {
-                    Task { await build.downloadArtifact(artifact, repo: repo) }
+                    Task { await build.downloadArtifact(artifact, repo: repo.ref) }
                 }
                 .buttonStyle(SealButtonStyle(compact: true))
             }

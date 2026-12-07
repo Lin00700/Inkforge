@@ -9,11 +9,8 @@ final class CodeEditorController {
     func insert(_ text: String) {
         guard let textView = textView else { return }
         let range = textView.selectedRange
-        if let replacement = textView.delegate?.textView?(textView, shouldChangeTextIn: range, replacementText: text),
-           replacement == false {
-            return
-        }
-        textView.replace(range, withText: text)
+        textView.selectedRange = range
+        textView.insertText(text)
         textViewDidChange(textView)
     }
 
@@ -23,8 +20,9 @@ final class CodeEditorController {
         let ns = textView.text as NSString
         let selected = range.length > 0 ? ns.substring(with: range) : ""
         let replacement = prefix + selected + suffix
-        textView.replace(range, withText: replacement)
-        let caret = range.location + prefix.count + selected.count
+        textView.selectedRange = range
+        textView.insertText(replacement)
+        let caret = range.location + (prefix as NSString).length + (selected as NSString).length
         textView.selectedRange = NSRange(location: caret, length: 0)
         textViewDidChange(textView)
     }
@@ -384,7 +382,9 @@ struct CodeEditorView: UIViewRepresentable {
                 let line = ns.substring(with: lineRange)
                 let indent = String(line.prefix(while: { $0 == " " || $0 == "\t" }))
                 guard !indent.isEmpty else { return true }
-                textView.replace(range, withText: "\n" + indent)
+                let inserted = "\n" + indent
+                textView.textStorage.replaceCharacters(in: range, with: inserted)
+                textView.selectedRange = NSRange(location: range.location + (inserted as NSString).length, length: 0)
                 textView.delegate?.textViewDidChange?(textView)
                 return false
             }
